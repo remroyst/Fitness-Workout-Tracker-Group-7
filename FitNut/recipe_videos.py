@@ -1,6 +1,12 @@
 """UC12: Recipe video demonstrations."""
 
 import re
+import json
+from urllib.request import urlopen
+from urllib.parse import urlencode
+from functools import lru_cache
+from time import monotonic
+from flask import current_app
 from urllib.parse import urlparse, parse_qs
 
 from flask import Blueprint, g, render_template, request
@@ -135,6 +141,7 @@ def read_recipes(search="", category=""):
             %s = ''
             OR r.title LIKE %s
             OR r.ingredients LIKE %s
+            OR r.description LIKE %s
         )
           AND (%s = '' OR r.category = %s)
         ORDER BY r.created_at DESC, r.recipe_id DESC
@@ -145,10 +152,113 @@ def read_recipes(search="", category=""):
             search,
             search_pattern,
             search_pattern,
+            search_pattern,
             category,
             category,
         ),
     )
+
+
+
+@lru_cache(maxsize=128)
+def catalog_request(endpoint, query, bucket):
+    url = "https://www.themealdb.com/api/json/v1/1/" + endpoint + "?" + urlencode(query)
+    with urlopen(url, timeout=5) as response:
+        return json.loads(response.read(2_000_000)).get("meals") or []
+
+
+def catalog_meal(row):
+    try:
+        video = youtube_id(row.get("strYoutube"))
+    except ValueError:
+        return None
+    category = (row.get("strCategory") or "").lower()
+    category = "breakfast" if category == "breakfast" else "snack" if category in ("dessert", "starter", "side") else "dinner"
+    ingredients = []
+    for i in range(1, 21):
+        name = (row.get(f"strIngredient{i}") or "").strip()
+        if name:
+            ingredients.append(((row.get(f"strMeasure{i}") or "").strip() + " " + name).strip())
+    return dict(external_id=str(row["idMeal"]), title=row["strMeal"], category=category,
+                ingredients="\n".join(ingredients), instructions=row.get("strInstructions") or "",
+                youtube_video_id=video, description="Recipe from TheMealDB")
+
+
+def discover(search, category):
+    from concurrent.futures import ThreadPoolExecutor
+    from collections import Counter
+    bucket = int(monotonic() // 600)
+    terms = [search] if search else {
+        "breakfast": ["oat", "breakfast", "egg", "pancake", "porridge"],
+        "snack": ["hummus", "salad", "fruit", "tabbouleh"],
+        "lunch": ["lentil", "chickpea", "salad", "tofu", "bean", "soup"],
+        "dinner": ["dal", "salmon", "tofu", "vegetable", "bean", "couscous", "chicken"],
+    }.get(category, ["dal", "chickpea", "salmon", "tofu", "bean", "vegetable", "miso", "couscous", "lentil", "oat", "rice", "chicken"])
+
+    def load(term):
+        try:
+            return catalog_request("search.php", (("s", term),), bucket), None
+        except (OSError, ValueError, KeyError) as exc:
+            return [], exc
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        batches = list(pool.map(load, terms))
+    if all(error is not None for _, error in batches):
+        raise batches[0][1]
+    groups = []
+    for rows, _ in batches:
+        group = []
+        for row in rows:
+            meal = catalog_meal(row)
+            if not meal:
+                continue
+            if category == "lunch" and meal["category"] == "dinner":
+                meal["category"] = "lunch"
+            if category and meal["category"] != category:
+                continue
+            meal["cuisine"] = (row.get("strArea") or "").strip()
+            group.append(meal)
+        groups.append(group)
+    results = {}
+    cuisines = Counter()
+    chicken_count = 0
+    # Round-robin across search terms, with cuisine and chicken caps on discovery only.
+    for index in range(max((len(group) for group in groups), default=0)):
+        for group in groups:
+            if index >= len(group):
+                continue
+            meal = group[index]
+            key = meal["external_id"]
+            if key in results:
+                continue
+            cuisine = meal["cuisine"]
+            chicken = bool(re.search(r"\bchicken\b", meal["title"] + " " + meal["ingredients"], re.I))
+            if not search and ((chicken and chicken_count >= 2) or (cuisine and cuisines[cuisine] >= 3)):
+                continue
+            results[key] = meal
+            cuisines[cuisine] += 1
+            chicken_count += int(chicken)
+            if len(results) >= 18:
+                return list(results.values())
+    return list(results.values())
+
+
+@recipe_videos.post("/recipes/discover/<int:external_id>/save")
+@login_required()
+def save_discovered(external_id):
+    try:
+        rows = catalog_request("lookup.php", (("i", str(external_id)),), int(monotonic() // 600))
+        meal = catalog_meal(rows[0]) if rows else None
+    except (OSError, ValueError, KeyError):
+        return {"error": "Recipe provider unavailable. Please retry."}, 503
+    if not meal or not meal["ingredients"] or not meal["instructions"]:
+        return {"error": "Recipe unavailable"}, 404
+    existing = fetch_one("SELECT recipe_id FROM video_recipes WHERE youtube_video_id = %s AND title = %s ORDER BY recipe_id LIMIT 1", (meal["youtube_video_id"], meal["title"]))
+    if existing:
+        recipe_id = existing["recipe_id"]
+    else:
+        recipe_id, _ = execute("""INSERT INTO video_recipes (created_by,title,description,ingredients,instructions,youtube_video_id,preparation_minutes,servings,category) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""", (user_id(), meal["title"][:150], "Imported from TheMealDB; preparation time and servings not supplied by source.", meal["ingredients"], meal["instructions"], meal["youtube_video_id"], 1, 1, meal["category"]))
+    return save_recipe(recipe_id)
 
 
 @recipe_videos.get("/recipes")
@@ -160,8 +270,15 @@ def recipes_page():
     if category not in ("",) + CATEGORIES:
         category = ""
 
+    discovered, catalog_error = [], False
+    try:
+        discovered = discover(search, category)
+    except (OSError, ValueError, KeyError):
+        current_app.logger.warning("Recipe catalog unavailable")
+        catalog_error = True
     return render_template(
         "recipe_videos.html",
+        discovered=discovered, catalog_error=catalog_error,
         recipes=read_recipes(search, category),
         search=search,
         category=category,
