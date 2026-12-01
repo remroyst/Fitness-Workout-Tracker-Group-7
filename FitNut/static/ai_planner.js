@@ -208,6 +208,9 @@ document.addEventListener("DOMContentLoaded", () => {
         card.append(
           createElement("h4", meal.name || "Meal")
         );
+        const recipeLink = createElement("a", "Find cooking recipe");
+        recipeLink.href = "/recipes?q=" + encodeURIComponent(meal.name || "");
+        card.appendChild(recipeLink);
 
         renderFields(card, meal, [
           ["meal_type", "Meal type"],
