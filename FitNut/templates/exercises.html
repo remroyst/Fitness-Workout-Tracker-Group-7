@@ -78,6 +78,7 @@ Exercise Library · FitNut
       </select>
     </label>
 
+    <label><input type="checkbox" name="saved" value="1" {% if saved_only %}checked{% endif %}> Favorites only</label>
     <div class="exercise-filter-actions">
       <button type="submit" class="button">
         Find exercises
@@ -137,19 +138,12 @@ Exercise Library · FitNut
   <div class="exercise-video">
     <h3>Video demonstration</h3>
 
-    <p class="muted">
-      Find a demonstration of this exercise on YouTube.
-      Review the video source and instructor before following it.
-    </p>
-
-    <a
-      href="{{ selected.video_url }}"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="exercise-video-link"
-    >
-      <span class="fitnut-play-icon" aria-hidden="true"></span> Find {{ selected.name }} videos
-    </a>
+    <iframe class="exercise-player" title="{{ selected.name }} demonstration"
+      src="https://www.youtube-nocookie.com/embed/{{ selected.video_id }}?start={{ selected.video_start }}"
+      referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+    <p class="muted">Use the player settings to change speed or quality. If playback fails, use the written guide or open the video directly.</p>
+    <a class="exercise-video-link" href="https://www.youtube.com/watch?v={{ selected.video_id }}&amp;t={{ selected.video_start }}s" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+    <a href="{{ selected.video_url }}" target="_blank" rel="noopener noreferrer">Find alternative demonstrations</a>
   </div>
 
   <p class="exercise-safety">
@@ -203,6 +197,7 @@ Exercise Library · FitNut
           {{ item.steps[0] }}
         </p>
 
+        <button type="button" class="button exercise-favorite" data-slug="{{ item.slug }}" aria-pressed="{{ 'true' if item.slug in favorites else 'false' }}">{{ 'Remove favorite' if item.slug in favorites else 'Save favorite' }}</button>
         <div class="exercise-card-actions">
           <a
             class="exercise-guide-button"
@@ -216,9 +211,7 @@ Exercise Library · FitNut
 
           <a
             class="exercise-watch-link"
-            href="{{ item.video_url }}"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="{{ url_for('exercise_library.exercise_list', exercise=item.slug) }}#exercise-details"
             aria-label="Find demonstration videos for {{ item.name }}"
           >
             <span class="fitnut-play-icon" aria-hidden="true"></span> Videos
@@ -249,6 +242,7 @@ Exercise Library · FitNut
   {% endif %}
 </section>
 
+<script src="{{ url_for('static', filename='exercise-favorites.js') }}" defer></script>
 {% include 'almond.html' %}
 
 {% endblock %}
