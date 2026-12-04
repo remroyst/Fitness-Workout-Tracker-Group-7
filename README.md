@@ -1,62 +1,79 @@
+# FitNut — Fitness and Nutrition Tracking Application
+Georgia State University | CSC 4350 Software Engineering | Group 7
+## Project Overview
+FitNut is a web-based fitness and nutrition tracking application designed to help users manage their health and wellness activities through a centralized platform.
+The application supports food logging, activity tracking, sleep tracking, fitness goals, personal records, social interactions, and AI-assisted planning.
+## Key Features
 
-# Sprint 3 Plan
+- User registration and authentication
+- Food and nutrition logging
+- Physical activity and workout tracking
+- Sleep tracking
+- Summary dashboard and goal monitoring
+- Fitness goals and reminders
+- Body measurements and personal records
+- Exercise and recipe libraries
+- Social networking and community functionality
+- AI-assisted meal planning
+- AI-assisted workout planning
+- AI nutrition recommendations
 
-**Sprint Submission / Demo Day: October 20, 2026**
+## Technology Stack
 
-## Task Checklist
+- **Frontend:** HTML, CSS, JavaScript, Jinja
+- **Backend:** Python, Flask
+- **Database:** MySQL
+- **AI Integration:** Google Gemini API
+- **Deployment:** Railway
+- **Version Control:** GitHub
+- **Containerization:** Docker
+- **Production Server:** Gunicorn
 
-- [X] **Section 1: Planning/Project Board (GitHub)** — Priyansh
-  - [X] Set up and organize the GitHub Project Board.
-  - [X] Set up the Sprint 3 Report Template.
-  - [X] Check up on others.
+## Installation and Setup
 
-- [X] **Section 2: Problem Statement** — Rebecca
+### Prerequisites
 
-- [X] **Section 3: Context Diagram** — Hamza
-  - [X] Complete the Context Diagram.
-  - [X] Ensure consistency with the Use Cases.
+- Python
+- MySQL Server
+- Git
+- Required Python dependencies listed in `FitNut/requirements.txt`
 
-- [X] **Section 4: Activity Diagrams** — Priyansh
-  - [X] Complete the Activity Diagram
-  - [X] Ensure consistency with the Use Cases.
-      
-- [X] **Section 5: System Requirements** — Priyansh
-  - [X] Complete the System Requirements.
-  - [X] Complete the Use Case Diagrams.
-  - [X] Ensure consistency with the system requirements and database design.
+### Local Setup (Windows)
 
-- [X] **Section 6: Database Tables** — Rebecca / Frank
-  - [X] Rebecca and Frank discuss and decide how to divide the work.
-  - [X] Finalize the database tables.
+1.	Clone or download the GitHub repository.
+2.	Open PowerShell.
+3.	Navigate to the FitNut directory.
+4.	Run the database setup script:
+.\scripts\setup-mysql.ps1
+5.	Start the application:
+.\scripts\run.ps1
+6.	Open http://127.0.0.1:5000 in a browser.
+For additional local setup instructions, refer to FitNut/README.md.
+## Database
+FitNut uses MySQL to manage application data.
+The final repository defines 29 database tables supporting user accounts, food and activity records, sleep tracking, goals, reminders, social interactions, recipes, and AI-generated content.
+Database definitions are located in:
+-	FitNut/database/schema.sql
+-	FitNut/database/other-tables.sql
+-	FitNut/database/ai-tables.sql
+## AI Integration
+FitNut integrates the Google Gemini API to provide personalized meal plans, workout plans, and nutrition recommendations.
+The application uses environment variables for configuration, including:
+-	GEMINI_API_KEY
+-	GEMINI_MODEL
 
-- [X] **Section 7: Class Diagram** — Tyler
-  - [X] Complete the Class Diagram.
-  - [X] Ensure consistency with the system requirements and database design.
+Database connection settings are also configured through environment variables.
+API keys, database passwords, and other credentials must not be committed to the repository.
+## Deployment
+The application is deployed on Railway.
+Application URL: https://fitnut.up.railway.app/
+## Project Team
+-	Rebecca Royster
+-	Priyansh Ratnala
+-	Frank Eson
+-	Tyler Simon
+-	Hamza Yassin
 
-- [X] **Section 8: Behavioral Modeling / UML Sequence Diagrams** — Rebecca
-  - [X] Create the Food Logging sequence diagram.
-  - [X] Create the Activity Logging sequence diagram.
-
-- [X] **Section 9: Implementing Database Design and Implementing Two Use Cases** — Frank and Tyler
-  - [X] Implement the database design.
-  - [X] Implement the Food Logging use case based on its sequence diagram.
-  - [X] Implement the Activity Logging use case based on its sequence diagram.
-  - [X] Test the Food Logging use case.
-  - [X] Test the Activity Logging use case.
-  - [X] Ensure the implementation aligns with the UML sequence diagrams.
-
-## Report
-
-- [X] **Sprint Report** — Priyansh, with input from all team members.
-  - [X] Collect contributions and updates from everyone.
-  - [X] Compile all sections and diagrams.
-  - [X] Review the report. 
-
-## Sprint Submission / Demo Day — October 20
-
-- [X] Complete all assigned sections.
-- [ ] Verify the database design and implementation.
-- [ ] Finalize the sprint report.
-- [ ] Prepare and test the project demonstration.
-- [ ] Submit the project and complete the sprint demo.
-
+- **Course:** CSC 4350 — Software Engineering
+- **Institution:** Georgia State University
+- **Semester:** Fall 2026
