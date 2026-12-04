@@ -68,9 +68,9 @@ API keys, database passwords, and other credentials must not be committed to the
 The application is deployed on Railway.
 Application URL: https://fitnut.up.railway.app/
 ## Project Team
--	Rebecca Royster
+- Frank Eson
 -	Priyansh Ratnala
--	Frank Eson
+-	Rebecca Royster
 -	Tyler Simon
 -	Hamza Yassin
 
