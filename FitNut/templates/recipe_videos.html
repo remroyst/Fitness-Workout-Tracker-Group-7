@@ -16,7 +16,8 @@
 </section>
 
 <div class="journal-layout">
-  <section class="panel">
+  <details class="panel">
+    <summary>Share your own recipe (optional)</summary>
     <h2 id="recipe-form-heading">Share a Recipe</h2>
 
     <form id="recipe-form">
@@ -103,7 +104,7 @@
         Cancel Edit
       </button>
     </form>
-  </section>
+  </details>
 
   <section class="panel">
     <h2>Find a Recipe</h2>
@@ -141,6 +142,25 @@
 
 <section class="panel dashboard-section">
   <h2>Recipe Library</h2>
+  <p class="muted">Explore recipes from different cuisines, including legumes, vegetables, seafood and other protein sources. Nutrition varies by recipe and portion.</p>
+  {% if catalog_error %}<p role="alert">Online recipe search is temporarily unavailable. <a href="{{ request.full_path }}">Retry</a>. Shared recipes remain available below.</p>{% endif %}
+  <div class="recipe-grid">
+  {% for recipe in discovered %}
+    <article class="recipe-card">
+      <h3>{{ recipe.title }}</h3>
+      <p class="muted">{{ recipe.category|capitalize }}{% if recipe.cuisine %} · {{ recipe.cuisine }}{% endif %} · TheMealDB</p>
+      <details><summary>Watch video and view recipe</summary>
+        <div class="recipe-video"><iframe src="https://www.youtube-nocookie.com/embed/{{ recipe.youtube_video_id }}" title="{{ recipe.title }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+        <p><a href="https://www.youtube.com/watch?v={{ recipe.youtube_video_id }}" target="_blank" rel="noopener noreferrer">Open video on YouTube / adjust quality</a></p>
+        <h4>Ingredients</h4><p class="recipe-multiline">{{ recipe.ingredients }}</p>
+        <h4>Instructions</h4><p class="recipe-multiline">{{ recipe.instructions }}</p>
+        <p class="muted">Nutrition, servings and preparation time are not provided by this source.</p>
+      </details>
+      <button type="button" data-recipe-action="/recipes/discover/{{ recipe.external_id }}/save">Save Recipe</button>
+    </article>
+  {% endfor %}
+  </div>
+  <h2>Shared recipes</h2>
 
   <div class="recipe-grid">
     {% for recipe in recipes %}
@@ -155,8 +175,7 @@
 
         <p class="muted">
           {{ recipe.category|capitalize }}
-          · {{ recipe.preparation_minutes }} minutes
-          · {{ recipe.servings }} servings
+          {% if not (recipe.description or "").startswith("Imported from TheMealDB") %}· {{ recipe.preparation_minutes }} minutes · {{ recipe.servings }} servings{% endif %}
         </p>
 
         <p class="muted">
@@ -178,6 +197,7 @@
           ></iframe>
         </div>
 
+        <p><a href="https://www.youtube.com/watch?v={{ recipe.youtube_video_id }}" target="_blank" rel="noopener noreferrer">Open video on YouTube / adjust quality</a></p>
         <h4>Ingredients</h4>
         <p class="recipe-multiline">{{ recipe.ingredients }}</p>
 
@@ -224,7 +244,7 @@
       </article>
     {% else %}
       <p class="muted">
-        No recipes found. Try a different search or add one.
+        No shared recipes match. Try another title or category.
       </p>
     {% endfor %}
   </div>

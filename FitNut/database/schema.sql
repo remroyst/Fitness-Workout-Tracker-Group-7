@@ -311,3 +311,4 @@ CREATE TABLE IF NOT EXISTS recipe_nutrition (
         REFERENCES video_recipes(recipe_id)
         ON DELETE CASCADE
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS exercise_favorites (user_id INT NOT NULL, exercise_slug VARCHAR(64) NOT NULL, PRIMARY KEY(user_id, exercise_slug), FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE CASCADE) ENGINE=InnoDB;

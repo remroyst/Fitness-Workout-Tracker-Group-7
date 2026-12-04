@@ -3,7 +3,8 @@
 
 from urllib.parse import quote_plus
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template, request, g
+from db import fetch_all, execute, get_db
 
 from accounts import login_required
 
@@ -169,6 +170,11 @@ EXERCISES = [
 ]
 
 
+VIDEO_IDS = {'squat': 'aclHkVaku9U', 'push-up': 'IODxDxX7oi4', 'plank': 'ASdvN_XEl_c', 'lunge': 'xrPteyQLGAo', 'glute-bridge': 'OUgsJ8-Vi0E', 'jumping-jack': 'c4DAnQ6DtF8', 'dumbbell-row': 'roCP6wCXPqo', 'shoulder-press': 'qEwKCR5JCog', 'biceps-curl': 'ykJmrZ5v0Oo', 'deadlift': '4QWGKDNRZw0', 'mountain-climber': 'nmwgirgXLYM', 'side-plank': 'K2VljzCC16g'}
+for item in EXERCISES:
+    item["video_id"] = VIDEO_IDS[item["slug"]]
+    item["video_start"] = 230 if item["slug"] == "deadlift" else 0
+
 MUSCLES = sorted({item["muscle"] for item in EXERCISES})
 DIFFICULTIES = ["Beginner", "Intermediate"]
 
@@ -187,6 +193,8 @@ def exercise_list():
     if difficulty not in DIFFICULTIES:
         difficulty = ""
 
+    favorites = {row["exercise_slug"] for row in fetch_all("SELECT exercise_slug FROM exercise_favorites WHERE user_id=%s", (g.user["user_id"],))}
+    saved_only = request.args.get("saved") == "1"
     filtered = []
 
     for item in EXERCISES:
@@ -202,7 +210,7 @@ def exercise_list():
             not difficulty or item["difficulty"] == difficulty
         )
 
-        if matches_search and matches_muscle and matches_difficulty:
+        if matches_search and matches_muscle and matches_difficulty and (not saved_only or item["slug"] in favorites):
             filtered.append(item)
 
     selected = next(
@@ -220,4 +228,22 @@ def exercise_list():
         muscles=MUSCLES,
         difficulties=DIFFICULTIES,
         total=len(EXERCISES),
+        favorites=favorites, saved_only=saved_only,
     )
+
+
+@exercise_library.put('/exercises/favorites/<slug>')
+@login_required()
+def save_favorite(slug):
+    if slug not in VIDEO_IDS:
+        return {'error': 'Unknown exercise'}, 404
+    execute('INSERT INTO exercise_favorites (user_id,exercise_slug) VALUES (%s,%s) ON DUPLICATE KEY UPDATE exercise_slug=exercise_slug', (g.user['user_id'],slug))
+    get_db().commit()
+    return {'saved': True}
+
+@exercise_library.delete('/exercises/favorites/<slug>')
+@login_required()
+def remove_favorite(slug):
+    execute('DELETE FROM exercise_favorites WHERE user_id=%s AND exercise_slug=%s', (g.user['user_id'],slug))
+    get_db().commit()
+    return {'saved': False}

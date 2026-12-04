@@ -105,7 +105,7 @@ def reminder_list():
         """
         SELECT reminder_id, reminder_type, reminder_time,
                frequency, weekday, notification_method,
-               motivation_enabled, enabled, utc_offset_minutes
+               motivation_enabled, enabled, utc_offset_minutes, last_due_date
         FROM user_reminders
         WHERE user_id = %s
         ORDER BY reminder_id DESC
@@ -132,68 +132,48 @@ def notification_list():
     )
 
 
-def check_due_reminders():
-    """Generate notifications when the signed-in user polls."""
+def check_due_reminders(user_id=None):
+    """Generate durable notifications, atomically claiming each due date."""
     now = now_utc()
-    changed = False
-
-    for reminder in reminder_list():
-        if not reminder["enabled"]:
+    sql = """SELECT r.* FROM user_reminders r JOIN users u ON u.user_id=r.user_id
+             WHERE r.enabled=TRUE AND u.status='active'"""
+    args = ()
+    if user_id is not None:
+        sql += " AND r.user_id=%s"
+        args = (user_id,)
+    rows = fetch_all(sql, args)
+    get_db().commit()
+    for reminder in rows:
+        local_now = now + timedelta(minutes=reminder['utc_offset_minutes'])
+        day = local_now.date()
+        if reminder['frequency']=='weekly' and local_now.weekday()!=reminder['weekday']:
             continue
-
-        local_now = now + timedelta(
-            minutes=reminder["utc_offset_minutes"]
-        )
-        local_date = local_now.date()
-
-        if (
-            reminder["frequency"] == "weekly"
-            and local_now.weekday() != reminder["weekday"]
-        ):
+        clock = reminder['reminder_time']
+        if isinstance(clock, timedelta):
+            clock = (datetime.min + clock).time()
+        if local_now.time() < clock or reminder['last_due_date']==day:
             continue
-
-        if local_now.time() < reminder["reminder_time"]:
-            continue
-
-        if reminder.get("last_due_date") == local_date:
-            continue
-
-        message = MESSAGES[reminder["reminder_type"]]
-
-        if reminder["motivation_enabled"]:
-            message += " " + MOTIVATION
-
-        execute(
-            """
-            INSERT INTO reminder_notifications
-                (reminder_id, user_id, message, due_at)
-            VALUES (%s, %s, %s, %s)
-            """,
-            (
-                reminder["reminder_id"],
-                g.user["user_id"],
-                message,
-                now,
-            ),
-        )
-
-        execute(
-            """
-            UPDATE user_reminders
-            SET last_due_date = %s
-            WHERE reminder_id = %s AND user_id = %s
-            """,
-            (
-                local_date,
-                reminder["reminder_id"],
-                g.user["user_id"],
-            ),
-        )
-
-        changed = True
-
-    if changed:
-        get_db().commit()
+        try:
+            _, count = execute("""UPDATE user_reminders SET last_due_date=%s
+                WHERE reminder_id=%s AND user_id=%s AND enabled=TRUE
+                AND (last_due_date IS NULL OR last_due_date < %s)
+                AND reminder_time=%s AND frequency=%s AND weekday <=> %s
+                AND utc_offset_minutes=%s AND reminder_type=%s
+                AND EXISTS (SELECT 1 FROM users WHERE user_id=%s AND status='active')""",
+                (day, reminder['reminder_id'], reminder['user_id'], day,
+                 reminder['reminder_time'], reminder['frequency'], reminder['weekday'],
+                 reminder['utc_offset_minutes'], reminder['reminder_type'], reminder['user_id']))
+            if count:
+                message = MESSAGES[reminder['reminder_type']]
+                if reminder['motivation_enabled']:
+                    message += ' ' + MOTIVATION
+                execute("""INSERT INTO reminder_notifications
+                    (reminder_id,user_id,message,due_at) VALUES (%s,%s,%s,%s)""",
+                    (reminder['reminder_id'], reminder['user_id'], message, now))
+            get_db().commit()
+        except Exception:
+            get_db().rollback()
+            raise
 
 
 def reminder_id_from_path(reminder_id):
@@ -265,7 +245,7 @@ def update_reminder(reminder_id):
             motivation_enabled = %s,
             enabled = %s,
             utc_offset_minutes = %s,
-            last_due_date = NULL
+            last_due_date = last_due_date
         WHERE reminder_id = %s AND user_id = %s
         """,
         values + (reminder_id, g.user["user_id"]),
@@ -311,7 +291,7 @@ def disable_all():
 @reminders.post("/reminders/check")
 @login_required()
 def check_reminders():
-    check_due_reminders()
+    check_due_reminders(g.user["user_id"])
 
     now = now_utc()
     ready = []

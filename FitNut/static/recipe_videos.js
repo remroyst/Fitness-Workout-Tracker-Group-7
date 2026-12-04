@@ -77,6 +77,8 @@ if (recipeForm) {
 
       document.getElementById('cancel-recipe-edit').hidden = false;
 
+      const panel = recipeForm.closest("details");
+      if (panel) panel.open = true;
       recipeForm.scrollIntoView({
         behavior: 'smooth',
         block: 'start'
